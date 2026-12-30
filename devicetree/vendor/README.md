@@ -16,5 +16,8 @@
 * rk3588s-fydetab-duo: <https://github.com/Linux-for-Fydetab-Duo/linux-rockchip/tree/14294048d2a0deb7f38c890329aded87038d3299/arch/arm64/boot/dts/rockchip>
   (note: dtb taken from the `noble` branch which is based on the rockchip 6.1 rkr3 bsp kernel)
 
+* rk3588-alientek-dlrk3588: extracted from Alientek ATK-DLRK3588 Linux 6.1 BSP SDK
+  (`rk3588-alientek-2dp-2hdmi.dtb`, with `__symbols__` preserved and `/chosen/bootargs` removed)
+
 ## License
 SPDX-License-Identifier: GPL-2.0-only

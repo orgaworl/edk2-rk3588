@@ -24,6 +24,7 @@ jobs:
       matrix:
         PLATFORM:
           - aio-3588q
+          - atk-dlrk3588
           - blade3
           - edge2
           - fydetab-duo
