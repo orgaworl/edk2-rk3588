@@ -94,10 +94,10 @@
 			"Speaker Amp INL", "LOUT2",
 			"Speaker Amp INR", "ROUT2",
 
-			"LINPUT1", "Main Mic",
-			"LINPUT2", "Main Mic",
-			"RINPUT1", "Headset Mic",
-			"RINPUT2", "Headset Mic";
+			"LINPUT1", "Onboard Microphone",
+			"LINPUT2", "Onboard Microphone",
+			"RINPUT1", "Microphone Jack",
+			"RINPUT2", "Microphone Jack";
 
 		daicpu: simple-audio-card,cpu {
 			sound-dai = <&i2s0_8ch>;
@@ -258,6 +258,19 @@
 		pinctrl-0 = <&sd_s0_pwr>;
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
+	};
+
+	can1: can@fea60000 {
+		compatible = "rockchip,rk3588-canfd";
+		reg = <0x0 0xfea60000 0x0 0x1000>;
+		interrupts = <GIC_SPI 342 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&cru CLK_CAN1>, <&cru PCLK_CAN1>;
+		clock-names = "baud", "pclk";
+		resets = <&cru SRST_CAN1>, <&cru SRST_P_CAN1>;
+		reset-names = "can", "can-apb";
+		pinctrl-names = "default";
+		pinctrl-0 = <&can1m1_pins>;
+		status = "okay";
 	};
 };
 
@@ -522,6 +535,21 @@
 	pinctrl-0 = <&i2c5m0_xfer>;
 	status = "okay";
 
+	dsi0_touch: touchscreen@14 {
+		compatible = "goodix,gt911";
+		reg = <0x14>;
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PC0 IRQ_TYPE_LEVEL_LOW>;
+		irq-gpios = <&gpio3 RK_PC0 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
+		AVDD28-supply = <&vcc5v0_sys>;
+		VDDIO-supply = <&vcc5v0_sys>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touch0_gpio>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <1920>;
+	};
+
 	usbc1: usb-typec@22 {
 		compatible = "fcs,fusb302";
 		reg = <0x22>;
@@ -578,6 +606,21 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c6m0_xfer>;
 	status = "okay";
+
+	dsi1_touch: touchscreen@14 {
+		compatible = "goodix,gt911";
+		reg = <0x14>;
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PD5 IRQ_TYPE_LEVEL_LOW>;
+		irq-gpios = <&gpio3 RK_PD5 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio3 RK_PA6 GPIO_ACTIVE_HIGH>;
+		AVDD28-supply = <&vcc5v0_sys>;
+		VDDIO-supply = <&vcc5v0_sys>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touch1_gpio>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <1920>;
+	};
 
 	hym8563: rtc@51 {
 		compatible = "haoyu,hym8563";
@@ -769,6 +812,20 @@
 
 		pcie30x4_clkreqn_gpio: pcie30x4-clkreqn-gpio {
 			rockchip,pins = <4 RK_PB4 RK_FUNC_GPIO &pcfg_output_low>;
+		};
+	};
+
+	touch {
+		touch0_gpio: touch0-gpio {
+			rockchip,pins =
+				<3 RK_PC1 RK_FUNC_GPIO &pcfg_pull_down>,
+				<3 RK_PC0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		touch1_gpio: touch1-gpio {
+			rockchip,pins =
+				<3 RK_PA6 RK_FUNC_GPIO &pcfg_pull_down>,
+				<3 RK_PD5 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
 	};
 
