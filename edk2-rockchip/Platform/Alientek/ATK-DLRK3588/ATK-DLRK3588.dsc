@@ -118,10 +118,11 @@
   gRK3588TokenSpaceGuid.PcdHasOnBoardFanOutput|TRUE
 
   #
-  # Default to Vendor DTB compatibility for Alientek / Rockchip Linux 6.1 BSP.
-  # Mainline DTB is also embedded and selectable in UEFI Setup.
+  # Default to Device Tree (Mainline) mode for Fedora / mainline Linux.
+  # ACPI and Vendor DTB are still embedded and selectable in UEFI Setup.
   #
-  gRK3588TokenSpaceGuid.PcdFdtCompatModeDefault|$(FDT_COMPAT_MODE_VENDOR)
+  gRK3588TokenSpaceGuid.PcdConfigTableModeDefault|$(CONFIG_TABLE_MODE_FDT)
+  gRK3588TokenSpaceGuid.PcdFdtCompatModeDefault|$(FDT_COMPAT_MODE_MAINLINE)
 
   #
   # Display support flags and default values

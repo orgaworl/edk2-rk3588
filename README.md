@@ -1,109 +1,129 @@
-# 正点原子 ATK-DLRK3588 EDK2 UEFI 固件
+# EDK2 UEFI Firmware for Alientek ATK-DLRK3588
 
-本项目 fork 自 [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588)，并专门针对 **正点原子 ATK-DLRK3588** 开发板（Rockchip RK3588）完成适配，提供标准 UEFI 启动环境，可引导 Fedora 等主线 Linux 发行版及其他支持 UEFI 的操作系统。
+English | [中文](#正点原子-atk-dlrk3588-edk2-uefi-固件)
 
-## 外设在 Fedora 下的支持情况
+This repository is a fork of [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588), adapted specifically for the **Alientek ATK-DLRK3588** (Rockchip RK3588) development board.
 
-| 外设 | Fedora 支持情况 | 说明 |
-| --- | --- | --- |
-| RK3588 CPU / SoC | 支持 | 8 核启动、PSCI、GIC、时钟和电源域正常 |
-| RK806 PMIC、RK8602/RK8603 调压器 | 支持 | 启动和 CPU/GPU/NPU 调压正常 |
-| eMMC | 支持 | UEFI 可放在 eMMC；需修复 GPT 备份表位置 |
-| SD 卡 | 支持 | 可用于启动 UEFI 或作为存储 |
-| PCIe 3.0 x4 M.2 NVMe | 支持 | Fedora 根分区所在盘，PCIe Gen3 x4 已验证 |
-| PCIe 2.1 x1 | 未验证 | 驱动和 DTS 已配置，未接设备实测 |
-| SATA 3.0 | 部分支持 / 未验证 | AHCI 驱动可用，当前 `SATA link down`，未接盘验证 |
-| HDMI0 / HDMI1 输出 | 支持 | `rockchip-drm` 已绑定，Panthor GPU 已初始化；双路同时输出未完整验证 |
-| USB-C DisplayPort（DP0 / DP1） | 部分支持 | 驱动已绑定；方向固定，未完整验证 HPD/EDID 和 PD Alt Mode |
-| 双千兆以太网（GMAC0 / GMAC1，RTL8211F） | **部分支持（有已知问题）** | Fedora 7.2 的 RTL8211F PHY 驱动存在误读问题，需手动屏蔽 `realtek` 模块改用 `Generic PHY`；`end1` 千兆已验证，`end0` 未接/未验证 |
-| USB 2.0 / USB 3.0 Host、USB-C OTG | 部分支持 | USB 存储、键鼠、Hub 可用；Type-C OTG/正反插和 FUSB302 未完整支持 |
-| ES8388 模拟音频 | 部分支持 | `Analog` 声卡已正常注册；实际扬声器/耳机/麦克风未完整实测 |
-| HDMI 音频 | 部分支持 | HDMI 声卡已注册，但日志存在 `hdmi-audio-codec` ASoC `-19` 告警 |
-| HYM8563 RTC | 支持 | `rtc0` 已注册 |
-| UART2 / UART3 | 支持 | UART2（1500000 8N1）控制台已验证 |
-| I2C0–I2C7、SPI2（PMIC） | 支持 | 总线驱动正常，具体挂在总线上的外设见各行 |
-| PWM3 风扇 | 部分支持 | 温控风扇配置为 55°C 起转，未做高负载实测 |
-| 状态 LED、ADC 按键 | 部分支持 | DTS 已配置，功能未完整实测 |
-| HDMI RX | 部分支持 | 驱动和 CMA 已配置，实际 HDMI 输入未验证 |
-| RTL8733BU Wi-Fi | 支持（需额外驱动） | 主线需编译 RTL8733BU out-of-tree 驱动；已生成 `wlan1` / `wlu1i2`，Wi-Fi 扫描已验证，配置见 `docs/fedora-wifi-bluetooth.md` |
-| Bluetooth | 部分支持 | `hci0` 可识别并启动 discovery；读取 codec capabilities 返回 `-22`，蓝牙音频未验证 |
-| CAN1 | 部分支持 | `rockchip_canfd` 已加载，`can0` 可 `up`；未接总线设备做收发验证，且有 erratum 5 降频提示 |
-| MIPI DSI 显示屏 | 不支持 | Vendor 面板使用 `simple-panel-dsi` 和初始化序列，主线需要额外面板驱动 |
-| GT911 触摸 | 部分支持 | `i2c5` / `i2c6` 节点已加入；当前未接触摸硬件，probe 返回 `-6` |
-| MIPI CSI / IMX415 摄像头 | 不支持 / 未适配 | 4 路 CSI 板级链路、供电和 pinctrl 尚未完成主线适配 |
-| SH3001 IMU | 不支持 | 仅有 Vendor 私有驱动，需要移植到主线 IIO 或使用 out-of-tree 模块 |
-| Mali GPU（Panthor） | 部分支持 | 内核 Panthor 驱动已初始化；用户态/实际 3D 加速未完整验证 |
-| NPU | 部分支持 | `rocket` 驱动已加载；RKNN 用户态运行未验证 |
-| VPU / RGA | 部分支持 | 单核实例可用，多核实例被忽略；编解码功能未完整验证 |
+The firmware defaults to **Device Tree (`Mainline`)** mode out of the box for generic upstream Linux distributions such as Fedora; `Vendor` DTB and `ACPI` remain embedded and selectable in UEFI Setup.
 
-手动修复项（eMMC GPT、RTL8733BU Wi-Fi、Bluetooth、SH3001、MIPI 面板/摄像头）见：
+## Peripheral Support (Mainline Linux / Fedora)
 
-- `docs/fedora-ethernet-rtl8211f.md`
-- `docs/fedora-board-fixes.md`
-- `docs/fedora-wifi-bluetooth.md`
+Tested on **Fedora 45 (aarch64, Linux 7.3 / 7.4 mainline)** with the built-in `rk3588-alientek-dlrk3588` Mainline DTB.
 
-## 编译
+| Device | Status | Notes |
+| --- | :---: | --- |
+| RK3588 CPU / SoC | 🟢 | Works normally |
+| RK806 PMIC, RK8602 / RK8603 regulators | 🟢 | Works normally |
+| eMMC | 🟢 | Works normally |
+| SD card | 🟢 | Works normally |
+| PCIe 3.0 x4 M.2 NVMe | 🟢 | Works normally |
+| Mali-G610 GPU (`panthor`) | 🟢 | Works normally |
+| HDMI0 / HDMI1 output | 🟢 | Works normally |
+| HDMI audio | 🟢 | Works normally |
+| HYM8563 RTC | 🟢 | Works normally |
+| UART2 / UART3 | 🟢 | Works normally |
+| I2C0–I2C7, SPI2 (PMIC) | 🟢 | Works normally |
+| Dual Gigabit Ethernet (RTL8211F) | 🟡 | Partial: requires blacklisting `realtek` to use `Generic PHY`; `end1` verified at 1 Gbps, `end0` untested ([guide](docs/fedora/common/ethernet-rtl8211f.md)) |
+| USB 2.0 / 3.0 Host & USB-C OTG | 🟡 | Partial: USB Host storage, hubs and HID work; Type-C OTG/orientation & FUSB302 incomplete |
+| RTL8733BU Wi-Fi | 🟡 | Partial: requires out-of-tree DKMS driver, verified on Linux 7.3 / 7.4 ([7.4 guide](docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md), [7.3 guide](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)) |
+| VPU / RGA | 🟡 | Partial: single-core instances register, multi-core ignored by mainline, codecs untested |
+| USB-C DisplayPort (DP0 / DP1) | 🟡 | Partial: requires mainline DTS + `dw-dp` Type-C OOB HPD DKMS patch; DP-2 4K EDID verified ([guide](docs/fedora/linux-kernel-7.4/usb-c-displayport.md)) |
+| Bluetooth (`hci0`) | 🟡 | Partial: requires `rtl8723fu` firmware + `btrtl` DKMS patch; Classic & BLE verified on Linux 7.4 ([guide](docs/fedora/linux-kernel-7.4/usb-c-displayport.md)) |
+| PCIe 2.1 x1 | 🟡 | Untested |
+| SATA 3.0 | 🟡 | Untested |
+| ES8388 analog audio | 🟡 | Untested |
+| PWM3 cooling fan | 🟡 | Untested |
+| Status LED & ADC keys | 🟡 | Untested |
+| CAN1 (`can0`) | 🟡 | Untested |
+| HDMI RX | 🟡 | Untested |
+| NPU (`rocket`) | 🟡 | Untested |
+| GT911 touchscreen | 🟡 | Untested |
+| MIPI DSI panel | 🟡 | Untested |
+| MIPI CSI / IMX415 camera | 🟡 | Untested |
+| SH3001 IMU | 🟡 | Untested |
+
+## Fedora Documentation
+
+See [`docs/fedora/README.md`](docs/fedora/README.md) for board-specific guides organized by kernel version:
+
+- Common board fixes: [`docs/fedora/common/board-fixes.md`](docs/fedora/common/board-fixes.md)
+- RTL8211F Ethernet: [`docs/fedora/common/ethernet-rtl8211f.md`](docs/fedora/common/ethernet-rtl8211f.md)
+- GPU/CPU UI tuning: [`docs/fedora/common/ui-performance-tuning.md`](docs/fedora/common/ui-performance-tuning.md) ([script](docs/fedora/common/scripts/rk3588-ui-perf-tune.sh))
+- Linux 7.3: [`docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md`](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)
+- Linux 7.4: [`docs/fedora/linux-kernel-7.4/README.md`](docs/fedora/linux-kernel-7.4/README.md), [`docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md`](docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md)
+
+## Build & Usage
 
 ```bash
 CROSS_COMPILE=aarch64-linux-gnu- ./build.sh -d atk-dlrk3588 -r RELEASE
 ```
 
-编译产物为 `RK3588_NOR_FLASH.img`，可写入 SD 卡或 eMMC。
-
-使用 Fedora 等主线 Linux 系统时，请在 UEFI Setup 中选择 `Compatibility Mode = Mainline`；内核版本低于 6.15 时请启用 `Force UEFI GOP Display`。
+- Output image: `RK3588_NOR_FLASH.img`. Flash to onboard **eMMC** or an **SD card** (ATK-DLRK3588 has no SPI NOR flash).
+- **Default mode**: `Config Table Mode = Device Tree` and `Compatibility Mode = Mainline` are enabled by default. For mainline kernels older than 6.15, enable `Force UEFI GOP Display` in UEFI Setup.
+- **Notes**: Unplug the USB Type-C0 OTG cable before normal Linux boot; if a high-polling-rate USB keyboard does not respond in UEFI/GRUB, use UART2 (`1500000 8N1`).
 
 ---
 
-# EDK2 UEFI Firmware for Alientek ATK-DLRK3588
+# 正点原子 ATK-DLRK3588 EDK2 UEFI 固件
 
-This project is a fork of [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588), adapted specifically for the **Alientek ATK-DLRK3588** development board (Rockchip RK3588). It provides a standard UEFI boot environment for booting mainline Linux distributions such as Fedora, as well as other UEFI-compatible operating systems.
+[English](#edk2-uefi-firmware-for-alientek-atk-dlrk3588) | 中文
 
-## Peripheral Support under Fedora
+本项目 fork 自 [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588)，专门针对 **正点原子 ATK-DLRK3588**（Rockchip RK3588）开发板适配。
 
-| Peripheral | Fedora support | Notes |
-| --- | --- | --- |
-| RK3588 CPU / SoC | Supported | 8-core boot, PSCI, GIC, clocks and power domains work |
-| RK806 PMIC, RK8602/RK8603 regulators | Supported | CPU/GPU/NPU voltage scaling works |
-| eMMC | Supported | UEFI can be stored on eMMC; GPT backup header needs repair |
-| SD card | Supported | Can boot UEFI or be used as storage |
-| PCIe 3.0 x4 M.2 NVMe | Supported | Fedora root disk; PCIe Gen3 x4 verified |
-| PCIe 2.1 x1 | Untested | Driver and DTS configured; no device tested |
-| SATA 3.0 | Partial / untested | AHCI driver loads; currently `SATA link down`, no disk tested |
-| HDMI0 / HDMI1 output | Supported | `rockchip-drm` bound and Panthor GPU initialized; simultaneous dual output untested |
-| USB-C DisplayPort (DP0 / DP1) | Partial | Driver bound; fixed orientation, HPD/EDID and PD Alt Mode not fully verified |
-| Dual Gigabit Ethernet (GMAC0 / GMAC1, RTL8211F) | **Partial (known issue)** | Fedora 7.2 RTL8211F PHY driver misreads PHY status; requires blacklisting `realtek` and using `Generic PHY`; `end1` verified at 1Gbps, `end0` untested |
-| USB 2.0 / USB 3.0 Host, USB-C OTG | Partial | USB storage, keyboard/mouse and hubs work; Type-C OTG/orientation and FUSB302 not fully supported |
-| ES8388 analog audio | Partial | `Analog` card registers correctly; speaker/headphone/microphone not fully tested |
-| HDMI audio | Partial | HDMI cards register, but `hdmi-audio-codec` logs ASoC `-19` errors |
-| HYM8563 RTC | Supported | `rtc0` registered |
-| UART2 / UART3 | Supported | UART2 console (1500000 8N1) verified |
-| I2C0–I2C7, SPI2 (PMIC) | Supported | Bus drivers work; attached devices are listed in their own rows |
-| PWM3 cooling fan | Partial | Thermal fan starts at 55°C; not stress-tested |
-| Status LED, ADC keys | Partial | Configured in DTS; not fully tested |
-| HDMI RX | Partial | Driver and CMA configured; actual HDMI input untested |
-| RTL8733BU Wi-Fi | Supported (extra driver required) | Mainline requires building the RTL8733BU out-of-tree driver; `wlan1` / `wlu1i2` are created and Wi-Fi scanning is verified; see `docs/fedora-wifi-bluetooth.md` |
-| Bluetooth | Partial | `hci0` is detected and discovery starts; reading codec capabilities fails with `-22`, Bluetooth audio untested |
-| CAN1 | Partial | `rockchip_canfd` loads and `can0` can be brought up; no bus traffic tested, erratum 5 clock warning present |
-| MIPI DSI panel | Not supported | Vendor panel uses `simple-panel-dsi` and init sequences; a mainline panel driver is required |
-| GT911 touch | Partial | `i2c5` / `i2c6` nodes added; no touch hardware attached, probe fails with `-6` |
-| MIPI CSI / IMX415 camera | Not supported / not adapted | 4-lane CSI board wiring, power and pinctrl not yet adapted |
-| SH3001 IMU | Not supported | Vendor-only driver; needs IIO port or out-of-tree module |
-| Mali GPU (Panthor) | Partial | Kernel Panthor driver initializes; userspace/3D acceleration not fully verified |
-| NPU | Partial | `rocket` driver loads; RKNN userspace untested |
-| VPU / RGA | Partial | Single-core instances work; multi-core instances ignored; codec functionality not fully verified |
+固件开箱即默认启用 **Device Tree（`Mainline` 主线内核）** 模式，可直接引导 Fedora 等主线 Linux 发行版；同时保留 `Vendor` 设备树与 `ACPI`，可在 UEFI Setup 中按需切换。
 
-Manual fixes (eMMC GPT, RTL8733BU Wi-Fi, Bluetooth, SH3001, MIPI panel/camera):
+## 外设支持情况（主线 Linux / Fedora）
 
-- `docs/fedora-ethernet-rtl8211f.md`
-- `docs/fedora-board-fixes.md`
-- `docs/fedora-wifi-bluetooth.md`
+基于 **Fedora 45（aarch64，Linux 7.3 / 7.4 主线内核）** 与内置 `rk3588-alientek-dlrk3588` 主线设备树实测。
 
-## Build
+| 外设 | 状态 | 说明 |
+| --- | :---: | --- |
+| RK3588 CPU / SoC | 🟢 | 正常使用 |
+| RK806 PMIC、RK8602 / RK8603 调压器 | 🟢 | 正常使用 |
+| eMMC | 🟢 | 正常使用 |
+| SD 卡 | 🟢 | 正常使用 |
+| PCIe 3.0 x4 M.2 NVMe | 🟢 | 正常使用 |
+| Mali-G610 GPU（`panthor`） | 🟢 | 正常使用 |
+| HDMI0 / HDMI1 输出 | 🟢 | 正常使用 |
+| HDMI 音频 | 🟢 | 正常使用 |
+| HYM8563 RTC | 🟢 | 正常使用 |
+| UART2 / UART3 | 🟢 | 正常使用 |
+| I2C0–I2C7、SPI2（PMIC） | 🟢 | 正常使用 |
+| 双千兆以太网（RTL8211F） | 🟡 | 部分：需屏蔽 `realtek` 模块改用 `Generic PHY`；`end1` 千兆正常，`end0` 未测试（[文档](docs/fedora/common/ethernet-rtl8211f.md)） |
+| USB 2.0 / 3.0 Host 与 USB-C OTG | 🟡 | 部分：USB Host 存储、Hub、键鼠正常；Type-C OTG/正反插与 FUSB302 未完整支持 |
+| RTL8733BU Wi-Fi | 🟡 | 部分：需编译 out-of-tree DKMS 驱动，已在 Linux 7.3 / 7.4 验证联网（[7.4 文档](docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md)、[7.3 文档](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)） |
+| VPU / RGA | 🟡 | 部分：单核实例已注册，多核被主线忽略，编解码未测试 |
+| USB-C DisplayPort（DP0 / DP1） | 🟡 | 部分：需配合主线 DTS 与 `dw-dp` Type-C OOB HPD DKMS 补丁，DP-2 已识别 4K EDID（[文档](docs/fedora/linux-kernel-7.4/usb-c-displayport.md)） |
+| Bluetooth（`hci0`） | 🟡 | 部分：需安装 `rtl8723fu` 固件与 `btrtl` DKMS 补丁，Linux 7.4 下经典蓝牙与 BLE 已验证（[文档](docs/fedora/linux-kernel-7.4/usb-c-displayport.md)） |
+| PCIe 2.1 x1 | 🟡 | 未测试 |
+| SATA 3.0 | 🟡 | 未测试 |
+| ES8388 模拟音频 | 🟡 | 未测试 |
+| PWM3 散热风扇 | 🟡 | 未测试 |
+| 状态 LED 与 ADC 按键 | 🟡 | 未测试 |
+| CAN1（`can0`） | 🟡 | 未测试 |
+| HDMI RX | 🟡 | 未测试 |
+| NPU（`rocket`） | 🟡 | 未测试 |
+| GT911 触摸 | 🟡 | 未测试 |
+| MIPI DSI 显示屏 | 🟡 | 未测试 |
+| MIPI CSI / IMX415 摄像头 | 🟡 | 未测试 |
+| SH3001 IMU | 🟡 | 未测试 |
+
+## Fedora 适配文档
+
+按内核版本整理的适配文档索引见 [`docs/fedora/README.md`](docs/fedora/README.md)：
+
+- 通用板级修复：[`docs/fedora/common/board-fixes.md`](docs/fedora/common/board-fixes.md)
+- 网口 RTL8211F：[`docs/fedora/common/ethernet-rtl8211f.md`](docs/fedora/common/ethernet-rtl8211f.md)
+- GPU/CPU UI 性能调优：[`docs/fedora/common/ui-performance-tuning.md`](docs/fedora/common/ui-performance-tuning.md)（[调优脚本](docs/fedora/common/scripts/rk3588-ui-perf-tune.sh)）
+- Linux 7.3：[`docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md`](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)
+- Linux 7.4：[`docs/fedora/linux-kernel-7.4/README.md`](docs/fedora/linux-kernel-7.4/README.md)、[`docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md`](docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md)
+
+## 编译与使用
 
 ```bash
 CROSS_COMPILE=aarch64-linux-gnu- ./build.sh -d atk-dlrk3588 -r RELEASE
 ```
 
-The build produces `RK3588_NOR_FLASH.img`, which can be written to an SD card or eMMC.
-
-For Fedora or other mainline Linux systems, select `Compatibility Mode = Mainline` in UEFI Setup; enable `Force UEFI GOP Display` when using kernels older than 6.15.
+- 编译产物为 `RK3588_NOR_FLASH.img`，可烧录至板载 **eMMC** 或 **SD 卡**（ATK-DLRK3588 无板载 SPI NOR Flash）。
+- **默认模式**：已默认开启 `Config Table Mode = Device Tree` 与 `Compatibility Mode = Mainline`；若引导低于 6.15 的主线内核，请在 UEFI Setup 中开启 `Force UEFI GOP Display`。
+- **注意**：正常启动 Linux 前请拔掉连接主机的 Type-C0 OTG 线；高回报率 USB 键盘在 UEFI/GRUB 无响应时请通过 UART2 串口（`1500000 8N1`）操作。

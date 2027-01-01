@@ -1,0 +1,139 @@
+--- a/drivers/gpu/drm/bridge/synopsys/dw-dp.c
++++ b/drivers/gpu/drm/bridge/synopsys/dw-dp.c
+@@ -306,6 +306,7 @@
+ 
+ struct dw_dp {
+ 	struct drm_bridge bridge;
++	struct drm_bridge *next_bridge;
+ 	struct device *dev;
+ 	struct regmap *regmap;
+ 	struct phy *phy;
+@@ -319,6 +320,7 @@
+ 	int irq;
+ 	struct work_struct hpd_work;
+ 	struct dw_dp_hotplug hotplug;
++	bool force_hpd;
+ 	/* Serialize hpd status access */
+ 	struct mutex irq_lock;
+ 
+@@ -474,6 +476,9 @@
+ {
+ 	u32 value;
+ 
++	if (dp->next_bridge)
++		return dp->force_hpd;
++
+ 	regmap_read(dp->regmap, DW_DP_HPD_STATUS, &value);
+ 
+ 	return FIELD_GET(HPD_STATE, value) == DW_DP_HPD_STATE_PLUG;
+@@ -1412,10 +1417,13 @@
+ 
+ static void dw_dp_init_hw(struct dw_dp *dp)
+ {
+-	regmap_update_bits(dp->regmap, DW_DP_CCTL, DEFAULT_FAST_LINK_TRAIN_EN,
+-			   FIELD_PREP(DEFAULT_FAST_LINK_TRAIN_EN, 0));
++	regmap_update_bits(dp->regmap, DW_DP_CCTL,
++			   DEFAULT_FAST_LINK_TRAIN_EN | FORCE_HPD,
++			   FIELD_PREP(DEFAULT_FAST_LINK_TRAIN_EN, 0) |
++			   FIELD_PREP(FORCE_HPD, dp->force_hpd ? 1 : 0));
+ 
+-	dw_dp_hpd_init(dp);
++	if (!dp->next_bridge)
++		dw_dp_hpd_init(dp);
+ 	dw_dp_aux_init(dp);
+ }
+ 
+@@ -1689,9 +1697,11 @@
+ 			   FIELD_PREP(CONTROLLER_RESET, 0));
+ 
+ 	dw_dp_init_hw(dp);
+-	regmap_read_poll_timeout(dp->regmap, DW_DP_HPD_STATUS, val,
+-				 FIELD_GET(HPD_HOT_PLUG, val), 200, 200000);
+-	regmap_write(dp->regmap, DW_DP_HPD_STATUS, HPD_HOT_PLUG);
++	if (!dp->next_bridge || dp->force_hpd) {
++		regmap_read_poll_timeout(dp->regmap, DW_DP_HPD_STATUS, val,
++					 FIELD_GET(HPD_HOT_PLUG, val), 200, 200000);
++		regmap_write(dp->regmap, DW_DP_HPD_STATUS, HPD_HOT_PLUG);
++	}
+ 	enable_irq(dp->irq);
+ }
+ 
+@@ -1811,9 +1821,44 @@
+ 	__drm_atomic_helper_bridge_duplicate_state(bridge, &state->base);
+ 
+ 	return &state->base;
++}
++
++static int dw_dp_bridge_attach(struct drm_bridge *bridge,
++			       struct drm_encoder *encoder,
++			       enum drm_bridge_attach_flags flags)
++{
++	struct dw_dp *dp = bridge_to_dp(bridge);
++
++	if (!dp->next_bridge)
++		return 0;
++
++	return drm_bridge_attach(encoder, dp->next_bridge, bridge,
++				 DRM_BRIDGE_ATTACH_NO_CONNECTOR);
++}
++
++static void dw_dp_bridge_hpd_notify(struct drm_bridge *bridge,
++				    struct drm_connector *connector,
++				    enum drm_connector_status status)
++{
++	struct dw_dp *dp = bridge_to_dp(bridge);
++	bool connected = (status == connector_status_connected);
++
++	mutex_lock(&dp->irq_lock);
++	dp->force_hpd = connected;
++	regmap_update_bits(dp->regmap, DW_DP_CCTL, FORCE_HPD,
++			   FIELD_PREP(FORCE_HPD, connected ? 1 : 0));
++	mutex_unlock(&dp->irq_lock);
++
++	if (connected)
++		usleep_range(2000, 3000);
++
++	dev_info(dp->dev, "OOB HPD notify: %s
++",
++		 connected ? "connected" : "disconnected");
+ }
+ 
+ static const struct drm_bridge_funcs dw_dp_bridge_funcs = {
++	.attach = dw_dp_bridge_attach,
+ 	.atomic_duplicate_state = dw_dp_bridge_atomic_duplicate_state,
+ 	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
+ 	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+@@ -1825,6 +1870,7 @@
+ 	.atomic_disable = dw_dp_bridge_atomic_disable,
+ 	.detect = dw_dp_bridge_detect,
+ 	.edid_read = dw_dp_bridge_edid_read,
++	.hpd_notify = dw_dp_bridge_hpd_notify,
+ };
+ 
+ static int dw_dp_link_retrain(struct dw_dp *dp)
+@@ -2032,10 +2078,24 @@
+ 	if (IS_ERR(dp->rstc)) {
+ 		dev_err_probe(dev, PTR_ERR(dp->rstc), "failed to get reset control\n");
+ 		return ERR_CAST(dp->rstc);
++	}
++
++	dp->next_bridge = devm_drm_of_get_bridge(dev, dev->of_node, 1, 0);
++	if (IS_ERR(dp->next_bridge)) {
++		ret = PTR_ERR(dp->next_bridge);
++		if (ret == -ENODEV) {
++			dp->next_bridge = NULL;
++		} else {
++			dev_err_probe(dev, ret, "failed to get next bridge
++");
++			return ERR_PTR(ret);
++		}
+ 	}
+ 
+ 	bridge->of_node = dev->of_node;
+-	bridge->ops = DRM_BRIDGE_OP_DETECT | DRM_BRIDGE_OP_EDID | DRM_BRIDGE_OP_HPD;
++	bridge->ops = DRM_BRIDGE_OP_DETECT | DRM_BRIDGE_OP_EDID;
++	if (!dp->next_bridge)
++		bridge->ops |= DRM_BRIDGE_OP_HPD;
+ 	bridge->type = DRM_MODE_CONNECTOR_DisplayPort;
+ 	bridge->ycbcr_420_allowed = true;
+ 

@@ -1,6 +1,6 @@
 # Fedora 板级手动修复与未完成硬件说明
 
-本文记录无法仅通过修改 `edk2-rk3588` 仓库源码完成的 Fedora 侧配置和驱动事项。网口 RTL8211F 问题见 `docs/fedora-ethernet-rtl8211f.md`。
+本文记录无法仅通过修改 `edk2-rk3588` 仓库源码完成的 Fedora 通用板级配置和驱动事项。网口 RTL8211F 问题见 [`ethernet-rtl8211f.md`](ethernet-rtl8211f.md)，UI/GPU 性能调优见 [`ui-performance-tuning.md`](ui-performance-tuning.md)。
 
 ## 1. 修复 eMMC GPT 备份表位置
 
@@ -32,12 +32,12 @@ sudo parted /dev/mmcblk0 print
 
 注意：如果 eMMC 后续还要存放 Fedora，保留前 1 MiB～9 MiB 的 `uboot` 分区；该命令只迁移备份 GPT，不会删除现有分区。
 
-## 2. RTL8733BU Wi-Fi 驱动（手动安装）
+## 2. RTL8733BU Wi-Fi 驱动（按内核版本安装 / DKMS）
 
-已在 Fedora 45 / 内核 `7.3.11-300.fc45.aarch64` 上验证可用，完整安装步骤和 Linux 7.3 兼容补丁见：
+按目标内核版本查阅对应文档与补丁：
 
-- `docs/fedora-wifi-bluetooth.md`
-- `docs/patches/rtl8733bu-linux-7.3.patch`
+- Linux 7.3（`7.3.11-300.fc45.aarch64`）：[`../linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md`](../linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md) / [`../linux-kernel-7.3/patches/rtl8733bu-linux-7.3.patch`](../linux-kernel-7.3/patches/rtl8733bu-linux-7.3.patch)
+- Linux 7.4（`7.4.0-458.vanilla.fc45.aarch64`，含 DKMS 方案）：[`../linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md`](../linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md) / [`../linux-kernel-7.4/patches/rtl8733bu-linux-7.4.patch`](../linux-kernel-7.4/patches/rtl8733bu-linux-7.4.patch)
 
 ## 3. Bluetooth (hci0) codec 能力读取失败
 

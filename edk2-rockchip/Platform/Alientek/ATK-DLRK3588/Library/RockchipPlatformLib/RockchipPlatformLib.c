@@ -56,8 +56,8 @@ SdmmcIoMux (
   BUS_IOC->GPIO4D_IOMUX_SEL_H  = (0x00FFUL << 16) | (0x0011); // SDMMC_CLK,SDMMC_CMD
   PMU1_IOC->GPIO0A_IOMUX_SEL_H = (0x000FUL << 16) | (0x0001); // SDMMC_DET
 
-  /* vcc_3v3_sd_s0 (GPIO0_B7 active high) */
-  GpioPinWrite (0, GPIO_PIN_PB7, TRUE);
+  /* vcc_3v3_sd_s0 (GPIO0_B7 active low) */
+  GpioPinWrite (0, GPIO_PIN_PB7, FALSE);
   GpioPinSetDirection (0, GPIO_PIN_PB7, GPIO_PIN_OUTPUT);
 }
 
