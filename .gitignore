@@ -11,3 +11,4 @@ ramdisk
 *.orig
 *_FLASH.img
 /*.bin
+/*.pdf

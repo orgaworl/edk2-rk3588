@@ -16,16 +16,16 @@
  	/* Serialize hpd status access */
  	struct mutex irq_lock;
  
-@@ -474,6 +476,9 @@
+@@ -473,6 +475,9 @@
+ static bool dw_dp_hpd_detect(struct dw_dp *dp)
  {
  	u32 value;
- 
++
 +	if (dp->next_bridge)
 +		return dp->force_hpd;
-+
+ 
  	regmap_read(dp->regmap, DW_DP_HPD_STATUS, &value);
  
- 	return FIELD_GET(HPD_STATE, value) == DW_DP_HPD_STATE_PLUG;
 @@ -1412,10 +1417,13 @@
  
  static void dw_dp_init_hw(struct dw_dp *dp)
@@ -43,7 +43,27 @@
  	dw_dp_aux_init(dp);
  }
  
-@@ -1689,9 +1697,11 @@
+@@ -1531,13 +1539,18 @@
+ 	struct dw_dp_bridge_state *state;
+ 	const struct dw_dp_output_format *fmt;
+ 	struct drm_display_mode *mode;
++	u32 bus_fmt;
+ 	int min_hbp = 16;
+ 	int min_hsync = 9;
+ 
+ 	state = to_dw_dp_bridge_state(bridge_state);
+ 	mode = &state->mode;
+ 
+-	fmt = dw_dp_get_output_format(bridge_state->output_bus_cfg.format);
++	bus_fmt = bridge_state->output_bus_cfg.format;
++	if (bus_fmt == MEDIA_BUS_FMT_FIXED)
++		bus_fmt = bridge_state->input_bus_cfg.format;
++
++	fmt = dw_dp_get_output_format(bus_fmt);
+ 	if (!fmt)
+ 		return -EINVAL;
+ 
+@@ -1689,9 +1702,11 @@
  			   FIELD_PREP(CONTROLLER_RESET, 0));
  
  	dw_dp_init_hw(dp);
@@ -58,7 +78,31 @@
  	enable_irq(dp->irq);
  }
  
-@@ -1811,9 +1821,44 @@
+@@ -1800,6 +1815,23 @@
+ 	return output_fmts;
+ }
+ 
++static u32 *dw_dp_bridge_atomic_get_input_bus_fmts(struct drm_bridge *bridge,
++						   struct drm_bridge_state *bridge_state,
++						   struct drm_crtc_state *crtc_state,
++						   struct drm_connector_state *conn_state,
++						   u32 output_fmt,
++						   unsigned int *num_input_fmts)
++{
++	if (output_fmt == MEDIA_BUS_FMT_FIXED)
++		return dw_dp_bridge_atomic_get_output_bus_fmts(bridge, bridge_state,
++							       crtc_state, conn_state,
++							       num_input_fmts);
++
++	return drm_atomic_helper_bridge_propagate_bus_fmt(bridge, bridge_state,
++							  crtc_state, conn_state,
++							  output_fmt, num_input_fmts);
++}
++
+ static struct drm_bridge_state *dw_dp_bridge_atomic_duplicate_state(struct drm_bridge *bridge)
+ {
+ 	struct dw_dp_bridge_state *state;
+@@ -1811,13 +1843,47 @@
  	__drm_atomic_helper_bridge_duplicate_state(bridge, &state->base);
  
  	return &state->base;
@@ -93,8 +137,7 @@
 +	if (connected)
 +		usleep_range(2000, 3000);
 +
-+	dev_info(dp->dev, "OOB HPD notify: %s
-+",
++	dev_info(dp->dev, "OOB HPD notify: %s\n",
 +		 connected ? "connected" : "disconnected");
  }
  
@@ -103,7 +146,12 @@
  	.atomic_duplicate_state = dw_dp_bridge_atomic_duplicate_state,
  	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
  	.atomic_create_state = drm_atomic_helper_bridge_create_state,
-@@ -1825,6 +1870,7 @@
+-	.atomic_get_input_bus_fmts = drm_atomic_helper_bridge_propagate_bus_fmt,
++	.atomic_get_input_bus_fmts = dw_dp_bridge_atomic_get_input_bus_fmts,
+ 	.atomic_get_output_bus_fmts = dw_dp_bridge_atomic_get_output_bus_fmts,
+ 	.atomic_check = dw_dp_bridge_atomic_check,
+ 	.mode_valid = dw_dp_bridge_mode_valid,
+@@ -1825,6 +1891,7 @@
  	.atomic_disable = dw_dp_bridge_atomic_disable,
  	.detect = dw_dp_bridge_detect,
  	.edid_read = dw_dp_bridge_edid_read,
@@ -111,24 +159,21 @@
  };
  
  static int dw_dp_link_retrain(struct dw_dp *dp)
-@@ -2032,10 +2078,24 @@
- 	if (IS_ERR(dp->rstc)) {
- 		dev_err_probe(dev, PTR_ERR(dp->rstc), "failed to get reset control\n");
+@@ -2034,8 +2101,21 @@
  		return ERR_CAST(dp->rstc);
-+	}
-+
+ 	}
+ 
 +	dp->next_bridge = devm_drm_of_get_bridge(dev, dev->of_node, 1, 0);
 +	if (IS_ERR(dp->next_bridge)) {
 +		ret = PTR_ERR(dp->next_bridge);
 +		if (ret == -ENODEV) {
 +			dp->next_bridge = NULL;
 +		} else {
-+			dev_err_probe(dev, ret, "failed to get next bridge
-+");
++			dev_err_probe(dev, ret, "failed to get next bridge\n");
 +			return ERR_PTR(ret);
 +		}
- 	}
- 
++	}
++
  	bridge->of_node = dev->of_node;
 -	bridge->ops = DRM_BRIDGE_OP_DETECT | DRM_BRIDGE_OP_EDID | DRM_BRIDGE_OP_HPD;
 +	bridge->ops = DRM_BRIDGE_OP_DETECT | DRM_BRIDGE_OP_EDID;

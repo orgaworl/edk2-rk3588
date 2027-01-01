@@ -143,7 +143,7 @@ GmacIomux (
       BUS_IOC->GPIO2B_IOMUX_SEL_L = (0xFFFFUL << 16) | 0x1111; // GMAC0_RXCLK, GMAC0_TXD2, GMAC0_TXD3, GMAC0_TXCLK
       BUS_IOC->GPIO2B_IOMUX_SEL_H = (0xFF00UL << 16) | 0x1100; // GMAC0_TXD0, GMAC0_TXD1
       BUS_IOC->GPIO2C_IOMUX_SEL_L = (0x0FFFUL << 16) | 0x0111; // GMAC0_TXEN, GMAC0_RXD0, GMAC0_RXD1
-      BUS_IOC->GPIO4C_IOMUX_SEL_L = (0x0F00UL << 16) | 0x0100; // GMAC0_RXDV_CRS (GPIO4_C3 is hp-con-gpio)
+      BUS_IOC->GPIO4C_IOMUX_SEL_L = (0x0F00UL << 16) | 0x0100; // GMAC0_RXDV_CRS (GPIO4_C3 is PHONE_CTL mute, R4 DNP)
       BUS_IOC->GPIO4C_IOMUX_SEL_H = (0x00FFUL << 16) | 0x0011; // GMAC0_MDC, GMAC0_MDIO
 
       /* phy0 reset (GPIO4_C6 active low) */
@@ -289,7 +289,7 @@ PcieIoInit (
       /* vcc3v3_pcie30 (GPIO2_C5) */
       GpioPinSetDirection (2, GPIO_PIN_PC5, GPIO_PIN_OUTPUT);
       break;
-    case PCIE_SEGMENT_PCIE20L0: // Mini-PCIe / M.2 Wi-Fi / 4G-5G
+    case PCIE_SEGMENT_PCIE20L0: // M.2 E-Key Wi-Fi/BT slot (J26)
       /* reset (GPIO1_B4) */
       GpioPinSetDirection (1, GPIO_PIN_PB4, GPIO_PIN_OUTPUT);
       break;
@@ -454,6 +454,24 @@ PlatformEarlyInit (
   VOID
   )
 {
-  /* Headphone jack detect GPIO (ES8388 hp-det-gpio) */
+  /* Headphone jack detect GPIO (ES8388 HP_DET_L, GPIO1_C4 active high) */
   GpioPinSetFunction (1, GPIO_PIN_PC4, 0);
+
+  /* Headphone mute MOSFET control (PHONE_CTL, GPIO4_C3 active-high mute, R4 DNP): keep low */
+  GpioPinSetFunction (4, GPIO_PIN_PC3, 0);
+  GpioPinWrite (4, GPIO_PIN_PC3, FALSE);
+  GpioPinSetDirection (4, GPIO_PIN_PC3, GPIO_PIN_OUTPUT);
+
+  /* M.2 Key-B 5G module RESET# via Q3 inverter (5G_RESET, GPIO0_C6): low = released */
+  GpioPinSetFunction (0, GPIO_PIN_PC6, 0);
+  GpioPinWrite (0, GPIO_PIN_PC6, FALSE);
+  GpioPinSetDirection (0, GPIO_PIN_PC6, GPIO_PIN_OUTPUT);
+
+  /* M.2 E-Key Wi-Fi/BT W_DISABLE1# (GPIO0_A0) & W_DISABLE2# (GPIO0_B2): high = enabled */
+  GpioPinSetFunction (0, GPIO_PIN_PA0, 0);
+  GpioPinWrite (0, GPIO_PIN_PA0, TRUE);
+  GpioPinSetDirection (0, GPIO_PIN_PA0, GPIO_PIN_OUTPUT);
+  GpioPinSetFunction (0, GPIO_PIN_PB2, 0);
+  GpioPinWrite (0, GPIO_PIN_PB2, TRUE);
+  GpioPinSetDirection (0, GPIO_PIN_PB2, GPIO_PIN_OUTPUT);
 }

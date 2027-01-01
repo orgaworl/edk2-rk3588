@@ -80,9 +80,9 @@
 
   #
   # PCIe/SATA/USB Combo PIPE PHY support flags and default values
-  #   ComboPhy0 -> SATA0 (on-board SATA 3.0 connector)
-  #   ComboPhy1 -> PCIe2x1l0 (Mini-PCIe / M.2 slot)
-  #   ComboPhy2 -> USB3 Host0 (USB 3.0 Type-A host ports)
+  #   ComboPhy0 -> SATA0 (on-board SATA 3.0 connector J22)
+  #   ComboPhy1 -> PCIe2x1l0 (M.2 E-Key Wi-Fi/BT slot J26)
+  #   ComboPhy2 -> USB3 Host2 (M.2 Key-B 5G slot U8; USB-A J6/J7 are USB 2.0 via CH334R)
   #
   gRK3588TokenSpaceGuid.PcdComboPhy0Switchable|FALSE
   gRK3588TokenSpaceGuid.PcdComboPhy1Switchable|FALSE
@@ -100,7 +100,7 @@
   gRK3588TokenSpaceGuid.PcdDp1LaneMux|{ 0x2, 0x3 }
 
   #
-  # GMAC (Dual RTL8211F RGMII)
+  # GMAC (Dual RGMII: RTL8211F on V1.0/V1.1, YT8531C on V1.2)
   #
   gRK3588TokenSpaceGuid.PcdGmac0Supported|TRUE
   gRK3588TokenSpaceGuid.PcdGmac0TxDelay|0x43
@@ -113,7 +113,7 @@
   gRK3588TokenSpaceGuid.PcdI2S0Supported|TRUE
 
   #
-  # On-Board fan output (PWM3 on GPIO3_B2)
+  # On-Board 12V PWM fan output (PWM3 on GPIO3_B2, J12)
   #
   gRK3588TokenSpaceGuid.PcdHasOnBoardFanOutput|TRUE
 

@@ -66,7 +66,7 @@
 		simple-audio-card,mclk-fs = <256>;
 		simple-audio-card,bitclock-master = <&daicpu>;
 		simple-audio-card,frame-master = <&daicpu>;
-		simple-audio-card,aux-devs = <&speaker_amp>, <&headphone_amp>;
+		simple-audio-card,aux-devs = <&speaker_amp>;
 		simple-audio-card,hp-det-gpios = <&gpio1 RK_PC4 GPIO_ACTIVE_HIGH>;
 		simple-audio-card,pin-switches = "Speaker", "Headphones";
 		pinctrl-names = "default";
@@ -81,23 +81,16 @@
 		simple-audio-card,routing =
 			"Headphones", "LOUT1",
 			"Headphones", "ROUT1",
-			"Speaker", "LOUT2",
-			"Speaker", "ROUT2",
-
-			"Headphones", "Headphones Amp OUTL",
-			"Headphones", "Headphones Amp OUTR",
-			"Headphones Amp INL", "LOUT1",
-			"Headphones Amp INR", "ROUT1",
 
 			"Speaker", "Speaker Amp OUTL",
 			"Speaker", "Speaker Amp OUTR",
 			"Speaker Amp INL", "LOUT2",
 			"Speaker Amp INR", "ROUT2",
 
-			"LINPUT1", "Onboard Microphone",
-			"LINPUT2", "Onboard Microphone",
+			"LINPUT1", "Microphone Jack",
 			"RINPUT1", "Microphone Jack",
-			"RINPUT2", "Microphone Jack";
+			"LINPUT2", "Onboard Microphone",
+			"RINPUT2", "Onboard Microphone";
 
 		daicpu: simple-audio-card,cpu {
 			sound-dai = <&i2s0_8ch>;
@@ -117,17 +110,10 @@
 		VCC-supply = <&vcc5v0_sys>;
 	};
 
-	headphone_amp: headphones-audio-amplifier {
-		compatible = "simple-audio-amplifier";
-		sound-name-prefix = "Headphones Amp";
-		enable-gpios = <&gpio4 RK_PC3 GPIO_ACTIVE_HIGH>;
-		VCC-supply = <&vcc5v0_sys>;
-	};
-
 	fan: pwm-fan {
 		compatible = "pwm-fan";
 		#cooling-cells = <2>;
-		fan-supply = <&vcc5v0_sys>;
+		fan-supply = <&vcc12v_dcin>;
 		cooling-levels = <0 50 100 120 150 170 180 200
 				  205 210 215 220 225 230 235 240
 				  245 250 251 252 253 254 255>;
@@ -183,6 +169,36 @@
 		regulator-boot-on;
 		regulator-min-microvolt = <5000000>;
 		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc12v_dcin>;
+	};
+
+	vcc3v3_sys: regulator-vcc3v3-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc12v_dcin>;
+	};
+
+	vcc3v3_wifi: regulator-vcc3v3-wifi {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_wifi";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc12v_dcin>;
+	};
+
+	vcc3v7_5g: regulator-vcc3v7-5g {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v7_5g";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
 		vin-supply = <&vcc12v_dcin>;
 	};
 
@@ -360,6 +376,7 @@
 	clock_in_out = "output";
 	phy-handle = <&rgmii_phy0>;
 	phy-mode = "rgmii-rxid";
+	phy-supply = <&vcc3v3_sys>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&gmac0_miim
 		     &gmac0_tx_bus2
@@ -379,6 +396,7 @@
 	clock_in_out = "output";
 	phy-handle = <&rgmii_phy1>;
 	phy-mode = "rgmii-rxid";
+	phy-supply = <&vcc3v3_sys>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&gmac1_miim
 		     &gmac1_tx_bus2
@@ -543,6 +561,7 @@
 };
 
 &i2c4 {
+	/* Onboard SH3001 6-axis IMU (U15) at 0x36, INT=GPIO2_C4 (no mainline driver) */
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c4m1_xfer>;
 	status = "okay";
@@ -559,13 +578,14 @@
 		interrupt-parent = <&gpio3>;
 		interrupts = <RK_PC0 IRQ_TYPE_LEVEL_LOW>;
 		irq-gpios = <&gpio3 RK_PC0 GPIO_ACTIVE_HIGH>;
-		reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_LOW>;
 		AVDD28-supply = <&vcc5v0_sys>;
 		VDDIO-supply = <&vcc5v0_sys>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&touch0_gpio>;
 		touchscreen-size-x = <1080>;
 		touchscreen-size-y = <1920>;
+		status = "disabled";
 	};
 
 	usbc1: usb-typec@22 {
@@ -638,15 +658,17 @@
 		interrupt-parent = <&gpio3>;
 		interrupts = <RK_PD5 IRQ_TYPE_LEVEL_LOW>;
 		irq-gpios = <&gpio3 RK_PD5 GPIO_ACTIVE_HIGH>;
-		reset-gpios = <&gpio3 RK_PA6 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio3 RK_PA6 GPIO_ACTIVE_LOW>;
 		AVDD28-supply = <&vcc5v0_sys>;
 		VDDIO-supply = <&vcc5v0_sys>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&touch1_gpio>;
 		touchscreen-size-x = <1080>;
 		touchscreen-size-y = <1920>;
+		status = "disabled";
 	};
 
+	/* Onboard AT8563T (U18), register-compatible with HYM8563 */
 	hym8563: rtc@51 {
 		compatible = "haoyu,hym8563";
 		reg = <0x51>;
@@ -757,23 +779,29 @@
 };
 
 &mdio0 {
+	/* Auto-detect PHY ID: supports both RTL8211F (V1.0/V1.1) and YT8531C (V1.2) */
 	rgmii_phy0: ethernet-phy@1 {
-		compatible = "ethernet-phy-id001c.c916", "ethernet-phy-ieee802.3-c22";
+		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x1>;
 	};
 };
 
 &mdio1 {
+	/* Auto-detect PHY ID: supports both RTL8211F (V1.0/V1.1) and YT8531C (V1.2) */
 	rgmii_phy1: ethernet-phy@1 {
-		compatible = "ethernet-phy-id001c.c916", "ethernet-phy-ieee802.3-c22";
+		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x1>;
 	};
 };
 
+/* M.2 E-Key PCIe Wi-Fi/BT slot (J26) */
 &pcie2x1l0 {
 	pinctrl-names = "default";
-	pinctrl-0 = <&pcie2x1l0_rst>;
+	pinctrl-0 = <&pcie2x1l0_rst>, <&pcie30x1m2_0_clkreqn>,
+		    <&pcie30x1m2_0_waken>, <&wifi_disable_pins>;
 	reset-gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
+	supports-clkreq;
+	vpcie3v3-supply = <&vcc3v3_wifi>;
 	status = "okay";
 };
 
@@ -840,6 +868,18 @@
 	pcie {
 		pcie2x1l0_rst: pcie2x1l0-rst {
 			rockchip,pins = <1 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		/* M.2 E-Key W_DISABLE1# (GPIO0_A0) & W_DISABLE2# (GPIO0_B2): high = enabled */
+		wifi_disable_pins: wifi-disable-pins {
+			rockchip,pins =
+				<0 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>,
+				<0 RK_PB2 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		/* M.2 Key-B 5G RESET# via Q3 inverter (GPIO0_C6): low = released */
+		modem_5g_reset: modem-5g-reset {
+			rockchip,pins = <0 RK_PC6 RK_FUNC_GPIO &pcfg_pull_down>;
 		};
 
 		pcie30x4_clkreqn_gpio: pcie30x4-clkreqn-gpio {
@@ -938,6 +978,9 @@
 };
 
 &sata0 {
+	ahci-supply = <&vcc3v3_sys>;
+	phy-supply = <&vcc3v3_sys>;
+	target-supply = <&vcc5v0_sys>;
 	status = "okay";
 };
 
@@ -1533,11 +1576,21 @@
 	};
 };
 
+/* M.2 Key-B 5G module slot (U8) USB 3.0 SuperSpeed (Nano SIM J8 wired to U8) */
 &usb_host2_xhci {
+	pinctrl-names = "default";
+	pinctrl-0 = <&modem_5g_reset>;
 	status = "okay";
 };
 
 &vop {
+	/*
+	 * Route VP2 (DP0 / DP1) to dedicated fractional PLL_V0PLL so arbitrary
+	 * DisplayPort pixel clocks (e.g. 2560x1440@120Hz 497.75MHz, 4K60 533.25MHz)
+	 * can be synthesized accurately instead of getting stuck on HDMI PHY PLL.
+	 */
+	assigned-clocks = <&cru DCLK_VOP2_SRC>, <&cru DCLK_VOP2>;
+	assigned-clock-parents = <&cru PLL_V0PLL>, <&cru DCLK_VOP2_SRC>;
 	status = "okay";
 };
 
