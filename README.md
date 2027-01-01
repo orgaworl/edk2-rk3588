@@ -28,9 +28,9 @@ Tested on **Fedora 45 (aarch64, Linux 7.3 / 7.4 mainline)** with the built-in `r
 | Debug UART2 (CH343G Type-C) | 🟢 | Works normally |
 | I2C0–I2C7, SPI2, SARADC & potentiometer | 🟢 | Works normally |
 | 2*Gigabit Ethernet (YT8531C / RTL8211F) | 🟢 | Works normally |
-| 2*USB Type-C | 🟡 | DP audio and simultaneous 2*DP output not supported; OTG device mode untested; DP video output requires kernel modification ([guide](docs/fedora/linux-kernel-7.4/usb-c-displayport.md)) |
+| 2*USB Type-C | 🟡 | DP audio and simultaneous 2*DP output not supported; OTG device mode untested; DP video output requires kernel modification ([script](docs/fedora/linux-kernel-7.4/scripts/usb-c-displayport.sh)) |
 | ES8388 analog audio (speaker / headphone / mic) | 🟡 | Does not work out of the box; requires running the init script ([script](docs/fedora/linux-kernel-7.4/scripts/audio-es8388.sh)) |
-| Onboard RTL8733BU module (Wi-Fi / Bluetooth) | 🟡 | Does not work out of the box; both Wi-Fi and Bluetooth require kernel modification ([7.4 guide](docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md), [7.3 guide](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)) |
+| Onboard RTL8733BU module (Wi-Fi / Bluetooth) | 🟡 | Does not work out of the box; both Wi-Fi and Bluetooth require kernel modification ([Wi-Fi](docs/fedora/linux-kernel-7.4/scripts/wifi-rtl8733bu.sh), [Bluetooth](docs/fedora/linux-kernel-7.4/scripts/bluetooth-rtl8733bu.sh), [7.3 Wi-Fi](docs/fedora/linux-kernel-7.3/scripts/wifi-rtl8733bu.sh)) |
 | VPU / RGA | 🟡 | Multi-core not supported; hardware encode/decode untested |
 | M.2 E-Key PCIe Wi-Fi / BT | 🟡 | Untested |
 | M.2 Key-B 5G Module & Nano SIM | 🟡 | Untested |
@@ -82,14 +82,9 @@ Tested on **Fedora 45 (aarch64, Linux 7.3 / 7.4 mainline)** with the built-in `r
 4. **`TYPE-C0` connected to a host PC during boot**: EDK2 UEFI enables 5V VBUS on `TYPE-C0`/`TYPE-C1` unconditionally without FUSB302 negotiation; unplug any host-PC OTG/flashing cable from `TYPE-C0` before normal boot (monitors, hubs, and USB drives can stay plugged in).
 5. **High-polling-rate USB keyboards in UEFI / GRUB**: Some 8 kHz gaming keyboards do not respond in UEFI/GRUB; use UART2 (`1500000 8N1`) or a standard 125–1000 Hz keyboard for pre-boot menus.
 
-## Fedora Documentation
+## Fedora Setup Scripts
 
-See [`docs/fedora/README.md`](docs/fedora/README.md) for board-specific guides and automation scripts organized by kernel version:
-
-- Common board fixes: [`docs/fedora/common/board-fixes.md`](docs/fedora/common/board-fixes.md)
-- GPU/CPU UI tuning: [`docs/fedora/common/ui-performance-tuning.md`](docs/fedora/common/ui-performance-tuning.md) ([script](docs/fedora/common/scripts/rk3588-ui-perf-tune.sh))
-- Linux 7.3: [`docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md`](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)
-- Linux 7.4: [`docs/fedora/linux-kernel-7.4/README.md`](docs/fedora/linux-kernel-7.4/README.md)
+See [`docs/fedora/README.md`](docs/fedora/README.md) for board-specific automation scripts and kernel patches organized by kernel version.
 
 ## Build & Usage
 
@@ -130,9 +125,9 @@ CROSS_COMPILE=aarch64-linux-gnu- ./build.sh -d atk-dlrk3588 -r RELEASE
 | 调试串口 UART2（CH343G Type-C） | 🟢 | 正常使用 |
 | I2C0–I2C7、SPI2、SARADC 与电位器 | 🟢 | 正常使用 |
 | 2*千兆以太网（YT8531C / RTL8211F） | 🟢 | 正常使用 |
-| 2*USB Type-C | 🟡 | 不支持 DP 音频输出、2*DP 同时异显；OTG 从设备模式未测试；DP 视频输出需修改内核（[文档](docs/fedora/linux-kernel-7.4/usb-c-displayport.md)） |
+| 2*USB Type-C | 🟡 | 不支持 DP 音频输出、2*DP 同时异显；OTG 从设备模式未测试；DP 视频输出需修改内核（[脚本](docs/fedora/linux-kernel-7.4/scripts/usb-c-displayport.sh)） |
 | ES8388 模拟音频（外放 / 耳机 / 麦克风） | 🟡 | 不支持开箱即用，需运行初始化脚本后方可使用（[脚本](docs/fedora/linux-kernel-7.4/scripts/audio-es8388.sh)） |
-| 板载 RTL8733BU 无线模组（Wi-Fi / 蓝牙） | 🟡 | 不支持开箱即用，Wi-Fi 与蓝牙均需修改内核（[7.4 文档](docs/fedora/linux-kernel-7.4/wifi-bluetooth-rtl8733bu.md)、[7.3 文档](docs/fedora/linux-kernel-7.3/wifi-bluetooth-rtl8733bu.md)） |
+| 板载 RTL8733BU 无线模组（Wi-Fi / 蓝牙） | 🟡 | 不支持开箱即用，Wi-Fi 与蓝牙均需修改内核（[Wi-Fi](docs/fedora/linux-kernel-7.4/scripts/wifi-rtl8733bu.sh)、[蓝牙](docs/fedora/linux-kernel-7.4/scripts/bluetooth-rtl8733bu.sh)、[7.3 Wi-Fi](docs/fedora/linux-kernel-7.3/scripts/wifi-rtl8733bu.sh)） |
 | VPU / RGA | 🟡 | 不支持多核，硬件编解码未测试 |
 | M.2 E-Key PCIe Wi-Fi / 蓝牙 | 🟡 | 未测试 |
 | M.2 Key-B 5G 模组与 Nano SIM | 🟡 | 未测试 |

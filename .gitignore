@@ -12,3 +12,6 @@ ramdisk
 *_FLASH.img
 /*.bin
 /*.pdf
+.DS_Store
+arm-trusted-firmware
+edk2
